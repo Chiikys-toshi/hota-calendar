@@ -1,0 +1,29 @@
+name: 定期実行の自動停止を防ぐ
+
+# GitHubは公開リポジトリで60日間コミットが無いと、scheduleのワークフローを自動停止する
+# （2026-10-17に「空室カレンダー更新」が実際に止まり、12月以降が全部×のまま7週間放置された）。
+# 毎週、両方のワークフローに「有効化」APIを呼んで、無活動の60日カウントをリセットする。
+# コミットは作らない。
+
+on:
+  schedule:
+    # 毎週月曜 0:17（UTC）
+    - cron: "17 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ワークフローを有効化し直す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for wf in build.yml keepalive.yml; do
+            gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable"
+            echo "enabled: $wf"
+          done
